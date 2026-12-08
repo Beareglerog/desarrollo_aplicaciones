@@ -39,7 +39,7 @@ INDICE = "^STOXX50E"  # Euro Stoxx 50: representa al mercado
 
 MODELOS = ["Regresión lineal", "Ridge", "Random Forest"]
 
-DIAS_POSIBLES = [0, 1, 3, 5, 10]  # días después del anuncio que se pueden elegir en la app
+DIAS_POSIBLES = [0, 1, 3, 5]  # días después del anuncio que se pueden elegir en la app
 
 
 # --------------------------------------------------------------------------
