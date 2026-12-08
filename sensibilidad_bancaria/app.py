@@ -62,20 +62,18 @@ def grafico_impacto(tabla, ticker_elegido, cambio_pb, mostrar_intervalo):
         height=520, margin=dict(l=10, r=20, t=10, b=40), plot_bgcolor="white", separators=",.",
         xaxis_title=f"Reacción esperada frente al mercado ante {num(cambio_pb, 0, True)} pb (%)",
     )
-    
     fig.add_vline(x=0, line_color="black", line_width=1)
 
     # Eje fijo de -6 % a +6 %, para que al cambiar el escenario se vea crecer
     # o encoger cada barra. Solo se amplía si alguna barra no cabe.
     limite = max(6, (tabla["impacto"].abs() + tabla["ic95"]).max() * 1.05)
     fig.update_xaxes(range=[-limite, limite])
-    
     return fig
 
 
 def grafico_dia_a_dia(ticker):
-    """Cómo se va ajustando el precio del banco en los 10 días siguientes al anuncio."""
-    caminos = modelo.reaccion_dia_a_dia(anormal, decisiones, ticker)
+    """Cómo se va ajustando el precio del banco en los 5 días siguientes al anuncio."""
+    caminos = modelo.reaccion_dia_a_dia(anormal, decisiones, ticker, dias_max=5)
     colores = {"Subidas de tipos": AZUL, "Bajadas de tipos": NARANJA}
 
     fig = go.Figure()
@@ -276,24 +274,45 @@ def actualizar(tipo, ticker, dias, nombre_modelo):
         kpi("Más perjudicado", f"{mas_baja['banco']} ({num(mas_baja['impacto'], 2, True)} %)"),
     ]
 
-    # --- Ficha del banco elegido
+    # --- Ficha del banco elegido (en lenguaje sencillo)
     impacto_banco = tabla.loc[ticker, "impacto"]
-    significativo = "Sí" if fila["p_valor"] < 0.05 else "No"
+
+    # Frase que explica el escenario
+    if cambio_pb == 0:
+        frase = "Si el BCE no cambia los tipos, no se espera ninguna reacción."
+    else:
+        accion = "sube" if cambio_pb > 0 else "baja"
+        puntos = num(abs(cambio_pb) / 100)
+        comparacion = "mejor" if impacto_banco >= 0 else "peor"
+        if dias == 0:
+            plazo = "el mismo día del anuncio"
+        elif dias == 1:
+            plazo = "al día siguiente del anuncio"
+        else:
+            plazo = f"en los {dias} días siguientes al anuncio"
+        frase = (f"Si el BCE {accion} los tipos {puntos} puntos, la acción de {fila['banco']} "
+                 f"suele ir un {num(abs(impacto_banco))} % {comparacion} que la bolsa {plazo}.")
+
+    # Confianza en palabras (por dentro es el p-valor)
+    if fila["p_valor"] < 0.05:
+        confianza, explicacion = "Alta", "Este comportamiento se ha repetido en las decisiones pasadas."
+    elif fila["p_valor"] < 0.10:
+        confianza, explicacion = "Media", "Se ha repetido a menudo, pero no siempre."
+    else:
+        confianza, explicacion = "Baja", "Ha reaccionado de forma muy distinta cada vez: tómalo con cautela."
+
     ficha = [
         html.H3(f"{fila['banco']} · {fila['pais']}"),
         html.Div(className="dato-grande", children=[
-            html.Span("Reacción esperada en el escenario"),
+            html.Span("Reacción esperada frente a la bolsa"),
             html.Strong(f"{num(impacto_banco, 2, True)} %",
                         style={"color": AZUL if impacto_banco >= 0 else ROJO}),
         ]),
-        html.Dl([
-            html.Dt("Sensibilidad por +25 pb"), html.Dd(f"{num(fila['b'] * 25, 2, True)} %"),
-            html.Dt("p-valor"), html.Dd(num(fila["p_valor"])),
-            html.Dt("¿Significativo al 5 %?"), html.Dd(significativo),
-            html.Dt("R² dentro de muestra"), html.Dd(f"{num(fila['r2'] * 100, 1)} %"),
-            html.Dt("R² fuera de muestra"), html.Dd(f"{num(fila['R2 fuera ' + nombre_modelo] * 100, 1)} %"),
-            html.Dt("Decisiones analizadas"), html.Dd(str(fila["decisiones"])),
-        ]),
+        html.P(frase, style={"fontSize": "16px", "lineHeight": "1.5"}),
+        html.Dl([html.Dt("Confianza"), html.Dd(confianza)]),
+        html.P(explicacion, style={"fontSize": "14px", "color": "#5f5e5a"}),
+        html.P(f"Basado en {fila['decisiones']} decisiones del BCE desde 2019.",
+               style={"fontSize": "14px", "color": "#5f5e5a"}),
     ]
 
     # --- Tabla de fiabilidad
@@ -321,8 +340,9 @@ def actualizar(tipo, ticker, dias, nombre_modelo):
         tabla_fiabilidad,
     )
 
-    # --------------------------------------------------------------------------
-# 5. main
+
+# --------------------------------------------------------------------------
+# 5. ARRANCAR
 # --------------------------------------------------------------------------
 if __name__ == "__main__":
     app.run(debug=True, use_reloader=False)
