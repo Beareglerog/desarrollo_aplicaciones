@@ -62,7 +62,14 @@ def grafico_impacto(tabla, ticker_elegido, cambio_pb, mostrar_intervalo):
         height=520, margin=dict(l=10, r=20, t=10, b=40), plot_bgcolor="white", separators=",.",
         xaxis_title=f"Reacción esperada frente al mercado ante {num(cambio_pb, 0, True)} pb (%)",
     )
+    
     fig.add_vline(x=0, line_color="black", line_width=1)
+
+    # Eje fijo de -6 % a +6 %, para que al cambiar el escenario se vea crecer
+    # o encoger cada barra. Solo se amplía si alguna barra no cabe.
+    limite = max(6, (tabla["impacto"].abs() + tabla["ic95"]).max() * 1.05)
+    fig.update_xaxes(range=[-limite, limite])
+    
     return fig
 
 
